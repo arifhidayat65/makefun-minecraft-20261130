@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIGHWATER</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --aqua: #8ef0ff;
+    --gold: #ffd479;
+    --ink: #06131c;
+    --panel: rgba(7, 22, 33, 0.62);
+    --line: rgba(142, 240, 255, 0.28);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #06131c; }
+  body {
+    font-family: ui-monospace, "SF Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+    color: #d8f6ff;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .hidden { display: none !important; }
+
+  /* ---------------- HUD ---------------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .panel {
+    position: absolute;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    backdrop-filter: blur(2px);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  }
+  .label { font-size: 10px; letter-spacing: 0.22em; color: #7fb8c9; text-transform: uppercase; }
+  .label.dim { color: #6f96a5; }
+  .value { font-size: 26px; line-height: 1.1; color: #eafcff; letter-spacing: 0.04em; margin-top: 2px; }
+  .value em { font-style: normal; font-size: 13px; color: #7fb8c9; letter-spacing: 0.1em; }
+  .value.small { font-size: 18px; color: var(--aqua); }
+  .value.gold { color: var(--gold); }
+  .top-left { top: 18px; left: 18px; min-width: 168px; }
+  .top-right { top: 18px; right: 18px; min-width: 172px; text-align: right; }
+  .top-center { top: 18px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 132px; }
+  .pips { display: flex; gap: 4px; margin-top: 8px; }
+  .pips i { width: 9px; height: 9px; border-radius: 2px; background: rgba(142, 240, 255, 0.14); border: 1px solid rgba(142, 240, 255, 0.3); }
+  .pips i.on { background: var(--gold); border-color: #ffe9b0; box-shadow: 0 0 8px rgba(255, 212, 121, 0.7); }
+  .bar { height: 5px; background: rgba(142, 240, 255, 0.14); border-radius: 3px; overflow: hidden; margin: 8px 0 5px; }
+  .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #6fe6ff, #2f9fc8); transition: width 0.2s linear; }
+  .top-right .bar i { margin-left: auto; }
+
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 18px; height: 18px;
+    transform: translate(-50%, -50%);
+    opacity: 0.85;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: #cdf6ff; box-shadow: 0 0 6px rgba(120, 230, 255, 0.9);
+  }
+  #crosshair::before { left: 8px; top: 0; width: 2px; height: 18px; }
+  #crosshair::after { top: 8px; left: 0; height: 2px; width: 18px; }
+
+  .hotbar {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px;
+  }
+  .slot {
+    width: 62px; height: 62px; border-radius: 9px;
+    border: 1px solid rgba(142, 240, 255, 0.22);
+    background: rgba(7, 22, 33, 0.66);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; position: relative;
+    transition: border-color 0.12s, transform 0.12s;
+  }
+  .slot .swatch { width: 22px; height: 22px; border-radius: 4px; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.28); }
+  .slot .name { font-size: 8px; letter-spacing: 0.09em; color: #8fb9c8; text-transform: uppercase; }
+  .slot .key { position: absolute; top: 3px; left: 5px; font-size: 9px; color: #5f8b9b; }
+  .slot.active { border-color: var(--gold); transform: translateY(-4px); box-shadow: 0 0 16px rgba(255, 212, 121, 0.28); }
+  .slot.active .name { color: var(--gold); }
+
+  .blockname {
+    position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%);
+    font-size: 10px; letter-spacing: 0.28em; color: #9fd8e6; text-transform: uppercase;
+  }
+
+  .breath {
+    position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%);
+    width: 190px; height: 6px; border-radius: 3px; background: rgba(4, 18, 28, 0.7);
+    border: 1px solid rgba(142, 240, 255, 0.35); overflow: hidden;
+  }
+  .breath i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b8f6ff, #3ea8d8); }
+  .breath.low i { background: linear-gradient(90deg, #ffb38a, #e2564e); }
+
+  /* ---------------- overlay ---------------- */
+  #overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 40px;
+    background: radial-gradient(ellipse at 50% 42%, rgba(4, 16, 24, 0.18) 0%, rgba(3, 11, 18, 0.72) 72%, rgba(2, 8, 14, 0.9) 100%);
+    cursor: pointer;
+  }
+  #overlay.dim { background: radial-gradient(ellipse at 50% 42%, rgba(4, 16, 24, 0.5) 0%, rgba(3, 11, 18, 0.86) 70%); }
+  .kicker { font-size: 11px; letter-spacing: 0.44em; color: #6fc9dd; text-transform: uppercase; margin-bottom: 14px; }
+  h1 {
+    margin: 0; font-size: clamp(44px, 8.4vw, 108px); line-height: 0.94; letter-spacing: 0.12em;
+    font-weight: 800;
+    background: linear-gradient(180deg, #ffffff 4%, #a9f2ff 46%, #2f9fc8 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 26px rgba(70, 200, 240, 0.35));
+  }
+  h2 { margin: 0 0 8px; font-size: clamp(26px, 4vw, 46px); letter-spacing: 0.16em; color: #eafcff; }
+  .tag { margin-top: 16px; font-size: 13px; letter-spacing: 0.2em; color: #8fd3e4; text-transform: uppercase; }
+  .body { margin-top: 14px; max-width: 620px; font-size: 12.5px; line-height: 1.9; color: #9fc4d2; letter-spacing: 0.06em; }
+  .keys { margin-top: 22px; display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; font-size: 10.5px; letter-spacing: 0.14em; color: #79a9b8; }
+  .keys b { color: #d8f6ff; font-weight: 600; }
+  .cta {
+    margin-top: 30px; padding: 13px 34px; border-radius: 8px;
+    border: 1px solid rgba(255, 212, 121, 0.65);
+    background: rgba(255, 212, 121, 0.1);
+    color: var(--gold); font-size: 13px; letter-spacing: 0.32em; text-transform: uppercase;
+    font-family: inherit; cursor: pointer;
+    box-shadow: 0 0 26px rgba(255, 212, 121, 0.16), inset 0 0 22px rgba(255, 212, 121, 0.07);
+  }
+  .cta:hover { background: rgba(255, 212, 121, 0.2); }
+  .foot { margin-top: 18px; font-size: 9.5px; letter-spacing: 0.24em; color: #4f7a88; text-transform: uppercase; }
+  #water-tint {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 50%, rgba(40, 120, 160, 0.1), rgba(12, 70, 110, 0.42));
+    opacity: 0; transition: opacity 0.25s;
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="water-tint"></div>
+
+<div id="hud" class="hidden">
+  <div class="panel top-left">
+    <div class="label">Sunshards</div>
+    <div class="value"><span id="hudShards">0</span> <em>/ 12</em></div>
+    <div id="hudPips" class="pips"></div>
+  </div>
+  <div class="panel top-center">
+    <div class="label">Beacon</div>
+    <div class="value gold"><span id="hudTower">0</span> <em>/ 6</em></div>
+  </div>
+  <div class="panel top-right">
+    <div class="label">Tide</div>
+    <div id="hudTideState" class="value small">LOW</div>
+    <div class="bar"><i id="hudTideFill"></i></div>
+    <div id="hudTideTime" class="label dim">next 0:12</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="hudBreath" class="breath hidden"><i id="hudBreathFill"></i></div>
+  <div id="hudBlockName" class="blockname">grass</div>
+  <div id="hudHotbar" class="hotbar"></div>
+</div>
+
+<div id="overlay">
+  <div class="kicker" id="ovKicker">a voxel sandbox with a tide</div>
+  <h1 id="ovTitle">HIGHWATER</h1>
+  <div class="tag" id="ovTag">the ground is only borrowed</div>
+  <div class="body" id="ovBody">
+    Twelve sunshards are scattered on the high ground. Gather them and raise a beacon six blocks
+    above the tide line. Everything under the water is temporary: the sea eats it.
+  </div>
+  <div class="keys" id="ovKeys">
+    <span><b>WASD</b> move</span>
+    <span><b>SPACE</b> jump</span>
+    <span><b>CLICK</b> break</span>
+    <span><b>RIGHT CLICK</b> place</span>
+    <span><b>1-7</b> blocks</span>
+  </div>
+  <button class="cta" id="ovButton">Click to play</button>
+  <div class="foot" id="ovFoot">no cookies, no network, just water</div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
