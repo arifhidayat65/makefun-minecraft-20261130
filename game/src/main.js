@@ -199,10 +199,11 @@ function reset(seed, options = {}) {
 
 // ---- overlay --------------------------------------------------------------
 
-function showOverlay(html, onClick, dim = false) {
+function showOverlay(html, onClick, dim = false, title = false) {
   overlay.innerHTML = html;
   overlay.classList.remove('hidden');
   overlay.classList.toggle('dim', dim);
+  overlay.classList.toggle('title', title);
   overlay.onclick = onClick;
 }
 
@@ -232,7 +233,7 @@ function titleHtml() {
 
 function showTitle() {
   game.hud.show(false);
-  showOverlay(titleHtml(), () => startPlay());
+  showOverlay(titleHtml(), () => startPlay(), false, true);
 }
 
 function showWin() {
@@ -253,7 +254,7 @@ function showWin() {
 }
 
 function showLose(title, body) {
-  game.hud.show(true);
+  game.hud.show(false);
   showOverlay(
     `<div class="kicker">the tide wins</div>
      <h2>${title}</h2>
@@ -327,6 +328,7 @@ function win() {
 function lose(title, body) {
   if (game.mode !== 'playing') return;
   game.mode = 'lost';
+  game.underwater = false; // the tint follows the playing state; clear it for the card
   game.sfx.lose();
   if (document.pointerLockElement) document.exitPointerLock();
   showLose(title, body);
@@ -491,7 +493,9 @@ function updateTarget() {
 function orbit(dt) {
   const a = game.time * 0.075 + 0.9;
   camera.position.set(32 + Math.cos(a) * 46, 33 + Math.sin(game.time * 0.23) * 2.4, 32 + Math.sin(a) * 46);
-  camera.lookAt(32, 17.5, 32);
+  // Aim left of and above the island so it frames into the lower right, clear of
+  // the title column (right = (sin a, 0, -cos a) for a camera orbiting the centre).
+  camera.lookAt(32 - Math.sin(a) * 13, 25, 32 + Math.cos(a) * 13);
 }
 
 // ---- loop -----------------------------------------------------------------

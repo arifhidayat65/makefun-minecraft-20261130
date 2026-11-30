@@ -98,10 +98,35 @@
     position: fixed; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; text-align: center;
     padding: 40px;
+    overflow: auto;
     background: radial-gradient(ellipse at 50% 42%, rgba(4, 16, 24, 0.18) 0%, rgba(3, 11, 18, 0.72) 72%, rgba(2, 8, 14, 0.9) 100%);
     cursor: pointer;
   }
   #overlay.dim { background: radial-gradient(ellipse at 50% 42%, rgba(4, 16, 24, 0.5) 0%, rgba(3, 11, 18, 0.86) 70%); }
+
+  /* Title screen: text in a left column, the orbiting island kept clear of it
+     in the lower right, and a scrim on the left so the copy always reads. */
+  #overlay.title {
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    padding: clamp(28px, 9vh, 92px) clamp(28px, 6vw, 84px) 40px clamp(28px, 7vw, 104px);
+    background: linear-gradient(100deg,
+      rgba(3, 11, 18, 0.9) 0%,
+      rgba(3, 11, 18, 0.78) 34%,
+      rgba(3, 12, 19, 0.42) 56%,
+      rgba(2, 8, 14, 0.3) 100%);
+  }
+  #overlay.title .kicker { margin-bottom: 12px; }
+  #overlay.title h1 { font-size: clamp(38px, 5.9vw, 82px); letter-spacing: 0.1em; }
+  #overlay.title .tag { margin-top: 12px; font-size: 12px; }
+  #overlay.title .body { margin-top: 12px; max-width: 452px; font-size: 12px; line-height: 1.8; }
+  #overlay.title .keys {
+    margin-top: 18px; max-width: 452px; gap: 10px 20px;
+    justify-content: flex-start; font-size: 10px;
+  }
+  #overlay.title .cta { margin-top: 22px; padding: 12px 28px; }
+  #overlay.title .foot { margin-top: 14px; }
   .kicker { font-size: 11px; letter-spacing: 0.44em; color: #6fc9dd; text-transform: uppercase; margin-bottom: 14px; }
   h1 {
     margin: 0; font-size: clamp(44px, 8.4vw, 108px); line-height: 0.94; letter-spacing: 0.12em;
